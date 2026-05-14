@@ -22,8 +22,15 @@ export default function ImageList() {
     return () => unsubscribe();
   }, []);
 
+  const getOptimizedUrl = (url) => {
+    if (!url.includes('cloudinary')) return url;
+    // Insert q_auto,f_auto transformation into Cloudinary URL
+    return url.replace('/upload/', '/upload/q_auto,f_auto/');
+  };
+
   const copyToClipboard = (url, id) => {
-    navigator.clipboard.writeText(url);
+    const optimizedUrl = getOptimizedUrl(url);
+    navigator.clipboard.writeText(optimizedUrl);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
@@ -47,12 +54,12 @@ export default function ImageList() {
           className="glass-card image-card"
           style={{ padding: '1rem' }}
         >
-          <img src={img.url} alt={img.name} className="image-preview" />
+          <img src={getOptimizedUrl(img.url)} alt={img.name} className="image-preview" />
           <h4 style={{ fontSize: '0.9rem', marginBottom: '0.5rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {img.name}
           </h4>
           <div className="link-box">
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{img.url}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{getOptimizedUrl(img.url)}</span>
             <button 
               className="copy-btn" 
               onClick={() => copyToClipboard(img.url, img.id)}
@@ -63,7 +70,7 @@ export default function ImageList() {
           </div>
           <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem' }}>
             <a 
-              href={img.url} 
+              href={getOptimizedUrl(img.url)} 
               target="_blank" 
               rel="noopener noreferrer" 
               className="btn-primary" 
