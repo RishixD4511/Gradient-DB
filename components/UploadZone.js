@@ -26,22 +26,56 @@ export default function UploadZone({ onUploadComplete }) {
 
     setUploading(true);
     try {
+      // 1. Get signature for secure upload
+      const timestamp = Math.round(new Date().getTime() / 1000);
+      const paramsToSign = {
+        timestamp,
+        public_id: newName,
+        folder: 'gradient-cdn',
+      };
+
+      const signResponse = await fetch('/api/upload/sign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paramsToSign }),
+      });
+
+      if (!signResponse.ok) throw new Error('Failed to get upload signature');
+      const { signature, apiKey, cloudName } = await signResponse.json();
+
+      // 2. Upload directly to Cloudinary
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('name', newName);
+      formData.append('api_key', apiKey);
+      formData.append('timestamp', timestamp);
+      formData.append('signature', signature);
+      formData.append('public_id', newName);
+      formData.append('folder', 'gradient-cdn');
 
-      // Upload to Cloudinary via Server Action
-      const result = await uploadToCloudinary(formData);
+      const cloudinaryResponse = await fetch(
+        `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,
+        {
+          method: 'POST',
+          body: formData,
+        }
+      );
+
+      if (!cloudinaryResponse.ok) {
+        const errorData = await cloudinaryResponse.json();
+        throw new Error(errorData.error?.message || 'Cloudinary upload failed');
+      }
+
+      const result = await cloudinaryResponse.json();
       
-      // Save metadata to Firestore GradientDB
+      // 3. Save metadata to Firestore GradientDB
       await addDoc(collection(db, 'assets'), {
         name: `${newName}.${result.format}`,
-        url: result.url,
+        url: result.secure_url,
         createdAt: serverTimestamp(),
         originalName: file.name,
         type: file.type,
         provider: 'cloudinary',
-        publicId: result.publicId
+        publicId: result.public_id
       });
 
       setFile(null);
@@ -49,7 +83,7 @@ export default function UploadZone({ onUploadComplete }) {
       if (onUploadComplete) onUploadComplete();
     } catch (error) {
       console.error('Upload failed:', error);
-      alert('Upload failed. Check console for details.');
+      alert(`Upload failed: ${error.message}`);
     } finally {
       setUploading(false);
     }
