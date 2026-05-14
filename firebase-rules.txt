@@ -1,0 +1,21 @@
+// Firestore Rules
+rules_version = '2';
+service cloud.firestore {
+  match /databases/GradientDB/documents {
+    match /assets/{document=**} {
+      allow read: if request.auth != null && request.auth.token.email == "contact@rishi.is-a.dev";
+      allow write: if request.auth != null && request.auth.token.email == "contact@rishi.is-a.dev";
+    }
+  }
+}
+
+// Storage Rules
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /cdn/{allPaths=**} {
+      allow read: if true; // Permanent links should be public
+      allow write: if request.auth != null && request.auth.token.email == "contact@rishi.is-a.dev";
+    }
+  }
+}
